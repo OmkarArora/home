@@ -368,8 +368,10 @@ export default function ArcadeScene({
 		};
 	}, []);
 
+	// No text selection anywhere on the stage: dragging to look around would otherwise select the
+	// prompts and buttons it passes over, and a long press on iOS would pop up the copy menu.
 	return (
-		<div ref={box} style={{ background: palette.sky }} className={`relative w-full overflow-hidden ${full ? "h-full" : "aspect-[3/4] sm:aspect-[16/10]"}`}>
+		<div ref={box} style={{ background: palette.sky }} className={`relative w-full overflow-hidden select-none [-webkit-touch-callout:none] ${full ? "h-full" : "aspect-[3/4] sm:aspect-[16/10]"}`}>
 			<Canvas
 				frameloop={running ? "always" : "never"}
 				shadows
