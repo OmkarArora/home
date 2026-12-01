@@ -9,8 +9,11 @@ import { MAX_LIKES } from "./likes-max";
  *
  * Stored in Upstash Redis, connected through Vercel's Storage tab (it adds
  * KV_REST_API_URL and KV_REST_API_TOKEN). Two keys per post:
- * - `likes:<slug>`: the post's total;
- * - `likes:<slug>:<visitor>`: one visitor's own count.
+ * - `likes:{<slug>}`: the post's total;
+ * - `likes:{<slug>}:<visitor>`: one visitor's own count.
+ * The braces are a Redis "hash tag": both keys are placed by the slug alone,
+ * so they always sit together and the multi-key MGET and script keep working
+ * even on a clustered Redis.
  *
  * A visitor is a hash of their IP, the post and a secret, never the IP itself.
  * In development without those variables, an in-memory store stands in.
@@ -21,28 +24,67 @@ export { MAX_LIKES };
 export type Likes = { total: number; mine: number };
 
 type Store = {
-	get(key: string): Promise<number>;
-	incrBy(key: string, by: number): Promise<number>;
+	/** Reads one or more counts in a single MGET. At least one key: Redis rejects an empty MGET. */
+	getMany(first: string, ...rest: string[]): Promise<number[]>;
+	/**
+	 * Adds up to `count` to a visitor's key without passing `max`, adds the same
+	 * amount to the total, and returns both: one atomic step, one command.
+	 */
+	addCapped(mineKey: string, totalKey: string, count: number, max: number): Promise<Likes>;
 };
 
 const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
 const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
 
+/** A stored count as a whole number; anything else (missing, hand-edited, not a number) reads as 0. */
+function asCount(value: unknown) {
+	const n = Number(value);
+	return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+/**
+ * The capped add, as a Lua script. Redis runs a script start to finish with
+ * nothing in between, so two saves from one visitor landing together can't
+ * both slip past the cap.
+ * KEYS: mine, total. ARGV: count, max. Returns { mine, total }.
+ */
+const addCappedLua = `
+local mine = tonumber(redis.call("GET", KEYS[1])) or 0
+local add = math.min(tonumber(ARGV[1]), tonumber(ARGV[2]) - mine)
+local total
+if add > 0 then
+	mine = redis.call("INCRBY", KEYS[1], add)
+	total = redis.call("INCRBY", KEYS[2], add)
+else
+	total = tonumber(redis.call("GET", KEYS[2])) or 0
+end
+return { mine, total }
+`;
+
 function redisStore(redis: Redis): Store {
+	const addCapped = redis.createScript<[number, number]>(addCappedLua);
 	return {
-		get: async (key) => Number((await redis.get<number>(key)) ?? 0),
-		incrBy: (key, by) => redis.incrby(key, by),
+		getMany: async (...keys) => (await redis.mget<unknown[]>(...keys)).map(asCount),
+		// `eval`, not `exec`: exec tries a cached copy first and costs two commands when it misses.
+		addCapped: async (mineKey, totalKey, count, max) => {
+			const [mine, total] = await addCapped.eval([mineKey, totalKey], [String(count), String(max)]);
+			return { mine: asCount(mine), total: asCount(total) };
+		},
 	};
 }
 
 function memoryStore(): Store {
 	const counts = new Map<string, number>();
 	return {
-		get: async (key) => counts.get(key) ?? 0,
-		incrBy: async (key, by) => {
-			const next = (counts.get(key) ?? 0) + by;
-			counts.set(key, next);
-			return next;
+		getMany: async (...keys) => keys.map((key) => asCount(counts.get(key))),
+		addCapped: async (mineKey, totalKey, count, max) => {
+			const before = asCount(counts.get(mineKey));
+			const add = Math.min(count, max - before);
+			if (add > 0) {
+				counts.set(mineKey, before + add);
+				counts.set(totalKey, asCount(counts.get(totalKey)) + add);
+			}
+			return { mine: asCount(counts.get(mineKey)), total: asCount(counts.get(totalKey)) };
 		},
 	};
 }
@@ -66,10 +108,13 @@ export function visitorId(ip: string, slug: string) {
 		.slice(0, 32);
 }
 
+const totalKey = (slug: string) => `likes:{${slug}}`;
+const mineKey = (slug: string, visitor: string) => `likes:{${slug}}:${visitor}`;
+
 export async function getLikes(slug: string, visitor: string): Promise<Likes> {
 	const db = store();
 	if (!db) return { total: 0, mine: 0 };
-	const [total, mine] = await Promise.all([db.get(`likes:${slug}`), db.get(`likes:${slug}:${visitor}`)]);
+	const [total, mine] = await db.getMany(totalKey(slug), mineKey(slug, visitor));
 	return { total, mine: Math.min(mine, MAX_LIKES) };
 }
 
@@ -77,15 +122,6 @@ export async function getLikes(slug: string, visitor: string): Promise<Likes> {
 export async function addLikes(slug: string, visitor: string, count: number): Promise<Likes> {
 	const db = store();
 	if (!db) return { total: 0, mine: 0 };
-	const mineKey = `likes:${slug}:${visitor}`;
-	// Each increment is atomic, so two requests at once can't both slip past the cap:
-	// whatever lands over it is taken back off, and only the rest reaches the total.
-	// A request only ever takes back what it added itself; another request landing
-	// at the same moment takes back its own share.
-	const after = await db.incrBy(mineKey, count);
-	const over = Math.min(count, Math.max(0, after - MAX_LIKES));
-	if (over > 0) await db.incrBy(mineKey, -over);
-	const accepted = Math.max(0, count - over);
-	const total = accepted > 0 ? await db.incrBy(`likes:${slug}`, accepted) : await db.get(`likes:${slug}`);
-	return { total, mine: Math.min(after, MAX_LIKES) };
+	const likes = await db.addCapped(mineKey(slug, visitor), totalKey(slug), count, MAX_LIKES);
+	return { total: likes.total, mine: Math.min(likes.mine, MAX_LIKES) };
 }
