@@ -36,7 +36,8 @@ export function HeroSnap() {
 
 		const cards = document.querySelector<HTMLElement>("[data-hero-cards]");
 		if (cards) {
-			const phone = matchMedia("(max-width: 47.99rem)");
+			// The phone layout is on: CSS sets --phone under Tailwind's max-md (globals.css).
+			const phone = () => getComputedStyle(root).getPropertyValue("--phone").trim() === "1";
 			const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 			const snapping = (on: boolean) => root.classList.toggle("hero-snap", on);
 			// The polaroids' top, from the top of the screen: 0 when they fill it, below 0 once scrolled past.
@@ -44,7 +45,7 @@ export function HeroSnap() {
 
 			// Scrolling stopped: if that's in the hero with snapping off, settle on the nearer screen and snap again.
 			const settle = () => {
-				if (!phone.matches || root.classList.contains("hero-snap") || cardsTop() < -1) return;
+				if (!phone() || root.classList.contains("hero-snap") || cardsTop() < -1) return;
 				const cardsAt = window.scrollY + cardsTop();
 				const target = window.scrollY < cardsAt / 2 ? 0 : cardsAt;
 				if (Math.abs(target - window.scrollY) > 1) {
@@ -54,21 +55,27 @@ export function HeroSnap() {
 			};
 
 			let stopped: ReturnType<typeof setTimeout> | undefined;
+			// Read at load and on resize (rotating the phone, a window narrowing), not on every scroll.
+			let isPhone = phone();
 			const onScroll = () => {
-				if (!phone.matches) return;
+				if (!isPhone) return;
 				if (cardsTop() < -1) snapping(false);
 				clearTimeout(stopped);
 				stopped = setTimeout(settle, 150);
 			};
-			const onPhoneChange = () => (phone.matches ? settle() : snapping(false));
+			const onResize = () => {
+				isPhone = phone();
+				if (isPhone) settle();
+				else snapping(false);
+			};
 
 			stopped = setTimeout(settle, 150);
 			window.addEventListener("scroll", onScroll, { passive: true });
-			phone.addEventListener("change", onPhoneChange);
+			window.addEventListener("resize", onResize);
 			cleanups.push(() => {
 				clearTimeout(stopped);
 				window.removeEventListener("scroll", onScroll);
-				phone.removeEventListener("change", onPhoneChange);
+				window.removeEventListener("resize", onResize);
 				snapping(false);
 			});
 		}

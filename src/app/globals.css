@@ -4,8 +4,19 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Short phones (an iPhone SE, or any phone with the browser's bars showing): the home intro tightens up to fit one screen. */
-@custom-variant short (@media (max-width: 47.99rem) and (max-height: 45rem));
+/*
+ * Short phones (an iPhone SE, or any phone with the browser's bars showing):
+ * the home intro tightens up to fit one screen. Built on Tailwind's own max-md,
+ * like everything phone-only here, so there's one breakpoint to change.
+ */
+/* Two nested queries, not one with "and": Tailwind rewrites the width test as "not (min-width…)", which can't be joined with "and". */
+@custom-variant short {
+	@media (width < --theme(--breakpoint-md)) {
+		@media (max-height: 45rem) {
+			@slot;
+		}
+	}
+}
 
 @theme inline {
 	--color-background: var(--background);
@@ -320,10 +331,16 @@ html[data-theme-fx="bloom"]::view-transition-new(root) {
 /*
  * The home page on phones: scrolling settles on the intro or the polaroids,
  * never in between. HeroSnap adds the class only while the visitor is up there,
- * so the rest of the page scrolls as normal. 47.99rem: just under Tailwind's md.
+ * so the rest of the page scrolls as normal. `--phone` tells HeroSnap when the
+ * phone layout is on, from the same max-md breakpoint as the layout itself.
  */
-@media (max-width: 47.99rem) {
-	html.hero-snap {
+:root {
+	@variant max-md {
+		--phone: 1;
+	}
+}
+html.hero-snap {
+	@variant max-md {
 		scroll-snap-type: y mandatory;
 	}
 }
