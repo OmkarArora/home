@@ -9,8 +9,11 @@ import { MAX_LIKES } from "./likes-max";
  *
  * Stored in Upstash Redis, connected through Vercel's Storage tab (it adds
  * KV_REST_API_URL and KV_REST_API_TOKEN). Two keys per post:
- * - `likes:<slug>`: the post's total;
- * - `likes:<slug>:<visitor>`: one visitor's own count.
+ * - `likes:{<slug>}`: the post's total;
+ * - `likes:{<slug>}:<visitor>`: one visitor's own count.
+ * The braces are a Redis "hash tag": both keys are placed by the slug alone,
+ * so they always sit together and the multi-key MGET and script keep working
+ * even on a clustered Redis.
  *
  * A visitor is a hash of their IP, the post and a secret, never the IP itself.
  * In development without those variables, an in-memory store stands in.
@@ -105,8 +108,8 @@ export function visitorId(ip: string, slug: string) {
 		.slice(0, 32);
 }
 
-const totalKey = (slug: string) => `likes:${slug}`;
-const mineKey = (slug: string, visitor: string) => `likes:${slug}:${visitor}`;
+const totalKey = (slug: string) => `likes:{${slug}}`;
+const mineKey = (slug: string, visitor: string) => `likes:{${slug}}:${visitor}`;
 
 export async function getLikes(slug: string, visitor: string): Promise<Likes> {
 	const db = store();
