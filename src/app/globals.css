@@ -4,6 +4,9 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Short phones (an iPhone SE, or any phone with the browser's bars showing): the home intro tightens up to fit one screen. */
+@custom-variant short (@media (max-width: 47.99rem) and (max-height: 45rem));
+
 @theme inline {
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
@@ -312,4 +315,15 @@ html[data-theme-fx="bloom"]::view-transition-new(root) {
 	mask-image: radial-gradient(circle closest-side, #000 70%, transparent 100%);
 	mask-repeat: no-repeat;
 	mask-size: 0 0;
+}
+
+/*
+ * The home page on phones: scrolling settles on the intro or the polaroids,
+ * never in between. HeroSnap adds the class only while the visitor is up there,
+ * so the rest of the page scrolls as normal. 47.99rem: just under Tailwind's md.
+ */
+@media (max-width: 47.99rem) {
+	html.hero-snap {
+		scroll-snap-type: y mandatory;
+	}
 }
