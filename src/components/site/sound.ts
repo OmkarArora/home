@@ -281,6 +281,23 @@ export function stepNote(notes: (f: number) => Note[] = (f) => [[f, 0, 0.05]], v
 }
 
 /**
+ * The like heart on blog posts: each like plays the next note up a pentatonic
+ * run, so the 16th is the sweetest, and filling the heart adds a coin and a
+ * little C major fanfare. Only with sound on, like everything else.
+ */
+const heartRun = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31, 33, 36];
+export function heartNote(level: number, full: boolean) {
+	if (!enabled) return;
+	const f = 523.25 * 2 ** (heartRun[Math.max(0, Math.min(level, heartRun.length) - 1)] / 12);
+	const notes: Note[] = [[f, 0, 0.06]];
+	if (full) {
+		for (const [nf, start, length] of sounds.coin) notes.push([nf, 0.1 + start, length]);
+		[1046.5, 1318.51, 1567.98, 2093].forEach((nf, i) => notes.push([nf, 0.4 + i * 0.07, i === 3 ? 0.22 : 0.06]));
+	}
+	playNotes(siteVoice, notes);
+}
+
+/**
  * One listener for the whole page: a click on a link or button plays its
  * `data-sfx` sound, or a plain click. Elements that play their own sound (the
  * theme switch, the menu) set `data-sfx="none"`.

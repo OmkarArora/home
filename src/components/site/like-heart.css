@@ -1,0 +1,124 @@
+/* The like heart on blog posts (LikeHeart.tsx). */
+
+.like-heart-level {
+	transition: y 260ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.like-heart-bob {
+	filter: drop-shadow(0 1.5px 2px rgb(0 0 0 / 0.22));
+}
+
+/* The face: hidden until hover or focus, and for good once the heart is full. */
+.like-heart-face {
+	opacity: 0;
+	transition: opacity 150ms;
+}
+.like-heart-button:hover .like-heart-face,
+.like-heart-button:focus-visible .like-heart-face,
+.like-heart-button[data-full] .like-heart-face {
+	opacity: 1;
+}
+.like-heart-eye {
+	transform-box: fill-box;
+	transform-origin: center;
+	animation: like-heart-blink 3.2s infinite;
+}
+
+.like-heart-button:hover .like-heart-bob,
+.like-heart-button:focus-visible .like-heart-bob {
+	animation: like-heart-bob 900ms ease-in-out infinite;
+}
+.like-heart-button:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 3px;
+}
+
+.like-heart-plus {
+	color: #ff2d55;
+	animation: like-heart-plus 650ms ease-out forwards;
+}
+
+/* The badge's number, popping each time it ticks up. */
+.like-heart-tick {
+	animation: like-heart-tick 220ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.like-heart-confetti {
+	animation: like-heart-confetti 900ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+@keyframes like-heart-tick {
+	from {
+		transform: translateY(-3px) scale(1.25);
+	}
+	to {
+		transform: none;
+	}
+}
+
+@keyframes like-heart-blink {
+	0%,
+	92%,
+	100% {
+		transform: scaleY(1);
+	}
+	95% {
+		transform: scaleY(0.15);
+	}
+}
+
+@keyframes like-heart-bob {
+	0%,
+	100% {
+		transform: translateY(0) rotate(0deg);
+	}
+	30% {
+		transform: translateY(-3px) rotate(-4deg);
+	}
+	70% {
+		transform: translateY(-1px) rotate(3deg);
+	}
+}
+
+@keyframes like-heart-plus {
+	from {
+		opacity: 1;
+		transform: translateY(0);
+	}
+	to {
+		opacity: 0;
+		transform: translateY(-22px);
+	}
+}
+
+@keyframes like-heart-confetti {
+	0% {
+		opacity: 1;
+		transform: translate(0, 0) rotate(0deg) scale(1);
+	}
+	70% {
+		opacity: 1;
+	}
+	100% {
+		opacity: 0;
+		transform: translate(var(--dx), calc(var(--dy) + 18px)) rotate(var(--spin)) scale(0.6);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.like-heart-level {
+		transition: none;
+	}
+	.like-heart-eye,
+	.like-heart-button:hover .like-heart-bob,
+	.like-heart-button:focus-visible .like-heart-bob {
+		animation: none;
+	}
+	.like-heart-tick {
+		animation: none;
+	}
+	.like-heart-plus,
+	.like-heart-confetti {
+		display: none;
+	}
+}
