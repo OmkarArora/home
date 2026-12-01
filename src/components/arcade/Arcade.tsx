@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { setSoundOn, soundTurnedOff, useSoundOn } from "@/components/site/sound";
+import { setSoundOn, useSoundOn } from "@/components/site/sound";
 import { label, mono } from "@/components/site/ui";
 
 import { Credits } from "./Credits";
@@ -199,11 +199,8 @@ function Scene3d({ full = false, setting }: { full?: boolean; setting?: Setting 
 		endIntro();
 		setRecord((on) => !on);
 	}, [endIntro]);
-	// The click on the way in: sound has to be switched on inside it, for the browser to allow it.
-	const goIn = () => {
-		if (!soundTurnedOff()) setSoundOn(true);
-		setStarted(true);
-	};
+	// Sound is on by default (unless the visitor muted it), so walking in needs no switch.
+	const goIn = () => setStarted(true);
 	const enter = () => {
 		setEntered(true);
 		try {

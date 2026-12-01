@@ -8,9 +8,10 @@ import { useSyncExternalStore } from "react";
  * sounds like (an 8-bit blip, a soft wooden thunk, a key click…). The Sound
  * lab (components/arcade/SoundLab) plays them all side by side.
  *
- * Off until the visitor turns them on (the speaker in the top bar); the choice
- * is remembered in this browser. Sounds only ever follow something the visitor
- * did: a click, a drag, a hover. Nothing plays on its own.
+ * On by default; the speaker in the top bar turns them off, and that choice is
+ * remembered in this browser. Sounds only ever follow something the visitor
+ * did: a click, a drag, a hover. Nothing plays on its own, nothing plays before
+ * their first click or key press, and on iPhones they obey the silent switch.
  */
 
 export type Sfx = "click" | "on" | "off" | "chime" | "open" | "close" | "flip" | "coin" | "select" | "start" | "glide";
@@ -184,20 +185,12 @@ const key = "sfx";
 const listeners = new Set<() => void>();
 let audio: AudioContext | null = null;
 
-/** Whether the visitor has ever switched sound off themselves (not just never turned it on). */
-export function soundTurnedOff() {
-	try {
-		return localStorage.getItem(key) === "off";
-	} catch {
-		return false;
-	}
-}
-
+/** On unless this visitor switched it off (or storage is blocked, in which case on). */
 function read() {
 	try {
-		return localStorage.getItem(key) === "on";
+		return localStorage.getItem(key) !== "off";
 	} catch {
-		return false;
+		return true;
 	}
 }
 
@@ -224,12 +217,37 @@ export function useSoundOn() {
 			return () => listeners.delete(listener);
 		},
 		() => enabled,
-		() => false,
+		// The server can't see the saved choice: render the default, on.
+		() => true,
 	);
+}
+
+/**
+ * Whether the visitor has clicked, tapped or pressed a key on this page yet.
+ * Before that the browser keeps audio suspended, and notes asked for meanwhile
+ * (a hover) would queue up and all burst out on the first click.
+ */
+let clicked = false;
+if (typeof window !== "undefined") {
+	// Our own record too, for browsers without navigator.userActivation (Safari before 16.4, older Firefox).
+	const once = () => {
+		clicked = true;
+		window.removeEventListener("pointerdown", once, true);
+		window.removeEventListener("keydown", once, true);
+	};
+	window.addEventListener("pointerdown", once, true);
+	window.addEventListener("keydown", once, true);
+}
+function activated() {
+	return clicked || (typeof navigator !== "undefined" && navigator.userActivation?.hasBeenActive === true);
 }
 
 function context() {
 	if (!audio) {
+		// iPhones: play as "ambient" audio, which the silent switch mutes, like a game
+		// (Safari 16.4+; elsewhere the setting doesn't exist and nothing changes).
+		const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+		if (session) session.type = "ambient";
 		audio = new AudioContext();
 		// Leave the tab and everything goes quiet; come back and it carries on where it was.
 		let wasRunning = false;
@@ -260,7 +278,7 @@ export function playNotes(voice: VoiceName, notes: Note[]) {
 
 /** A sound in the site's voice, if sound is on. */
 export function play(name: Sfx) {
-	if (enabled) playNotes(siteVoice, sounds[name]);
+	if (enabled && activated()) playNotes(siteVoice, sounds[name]);
 }
 
 /**
@@ -272,7 +290,7 @@ const pentatonic = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31];
 let step = 0;
 let restTimer: ReturnType<typeof setTimeout> | undefined;
 export function stepNote(notes: (f: number) => Note[] = (f) => [[f, 0, 0.05]], voice: VoiceName = siteVoice, force = false, rest = 450) {
-	if (!enabled && !force) return;
+	if ((!enabled && !force) || !activated()) return;
 	const f = 523.25 * 2 ** (pentatonic[Math.min(step, pentatonic.length - 1)] / 12);
 	playNotes(voice, notes(f));
 	step++;
@@ -287,7 +305,7 @@ export function stepNote(notes: (f: number) => Note[] = (f) => [[f, 0, 0.05]], v
  */
 const heartRun = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31, 33, 36];
 export function heartNote(level: number, full: boolean) {
-	if (!enabled) return;
+	if (!enabled || !activated()) return;
 	const f = 523.25 * 2 ** (heartRun[Math.max(0, Math.min(level, heartRun.length) - 1)] / 12);
 	const notes: Note[] = [[f, 0, 0.06]];
 	if (full) {
