@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { LikeHeart } from "@/components/site/LikeHeart";
 import { Outline } from "@/components/site/Outline";
 import { label, mono, riseAt } from "@/components/site/ui";
 import { allPosts, shortDate } from "@/components/site/data";
@@ -77,6 +78,8 @@ export default async function Post({ params }: Props) {
 					<CustomMDX source={post.content} />
 				</article>
 			</div>
+
+			<LikeHeart slug={slug} />
 
 			<nav aria-label="More from the dev log" className="mt-16 grid gap-4 border-t border-[var(--ink)] pt-8 md:grid-cols-2">
 				{[
