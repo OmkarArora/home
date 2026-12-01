@@ -22,6 +22,8 @@ export type Likes = { total: number; mine: number };
 
 type Store = {
 	get(key: string): Promise<number>;
+	/** Several keys in one command (Upstash counts commands, so this halves a post view's cost). */
+	getMany(...keys: string[]): Promise<number[]>;
 	incrBy(key: string, by: number): Promise<number>;
 };
 
@@ -31,6 +33,7 @@ const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TO
 function redisStore(redis: Redis): Store {
 	return {
 		get: async (key) => Number((await redis.get<number>(key)) ?? 0),
+		getMany: async (...keys) => (await redis.mget<(number | null)[]>(...keys)).map((n) => Number(n ?? 0)),
 		incrBy: (key, by) => redis.incrby(key, by),
 	};
 }
@@ -39,6 +42,7 @@ function memoryStore(): Store {
 	const counts = new Map<string, number>();
 	return {
 		get: async (key) => counts.get(key) ?? 0,
+		getMany: async (...keys) => keys.map((key) => counts.get(key) ?? 0),
 		incrBy: async (key, by) => {
 			const next = (counts.get(key) ?? 0) + by;
 			counts.set(key, next);
@@ -69,7 +73,7 @@ export function visitorId(ip: string, slug: string) {
 export async function getLikes(slug: string, visitor: string): Promise<Likes> {
 	const db = store();
 	if (!db) return { total: 0, mine: 0 };
-	const [total, mine] = await Promise.all([db.get(`likes:${slug}`), db.get(`likes:${slug}:${visitor}`)]);
+	const [total, mine] = await db.getMany(`likes:${slug}`, `likes:${slug}:${visitor}`);
 	return { total, mine: Math.min(mine, MAX_LIKES) };
 }
 
