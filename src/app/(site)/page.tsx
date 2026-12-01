@@ -8,6 +8,7 @@ import { Reveal } from "@/components/site/Reveal";
 import { RotatingWord } from "@/components/site/RotatingWord";
 import { Toolkit } from "@/components/site/Toolkit";
 import { HeroActions } from "@/components/site/HeroActions";
+import { HeroSnap } from "@/components/site/HeroSnap";
 import { PlaceholderTag, SectionHead, label, mono, riseAt } from "@/components/site/ui";
 import { allPosts } from "@/components/site/data";
 import { productLabel, shipped } from "@/content/ixigo";
@@ -39,16 +40,31 @@ export default async function PatchNotes() {
 	return (
 		<>
 			<JsonLd json={graph(person(), website())} />
-			{/* ─── Hero: headline + player card ─── */}
-			<section className="grid gap-10 py-14 md:grid-cols-12 md:py-24">
-				<div className="md:col-span-7">
+			<HeroSnap />
+			{/*
+			 * ─── Hero: headline + player card ───
+			 * On phones it's two screens: the intro and buttons fill the first (the
+			 * screen less the top bar, `--topbar`, measured by HeroSnap), and the
+			 * polaroids get the whole second one. `svh` is the height with the browser's
+			 * bars showing, so nothing hides under them. `short:` (globals.css) tightens
+			 * the intro for short phones like the iPhone SE. Scrolling settles on one
+			 * screen or the other (HeroSnap); the rest of the page scrolls freely.
+			 * Side by side from md up.
+			 */}
+			<section className="grid md:grid-cols-12 md:gap-10 md:py-24">
+				{/* Snaps by its top, less the top bar: that's the page's top, however tall the intro is. */}
+				<div className="flex min-h-[calc(100svh-var(--topbar,69px))] scroll-mt-[var(--topbar,69px)] snap-start flex-col justify-center py-10 short:py-6 md:col-span-7 md:block md:min-h-0 md:py-0">
+					{/* Whose site this is, before anything else, on phones. */}
+					<p className="rise mb-3 text-4xl font-bold tracking-tight short:mb-2 short:text-3xl md:hidden" style={riseAt(0)}>
+						Hi, I&rsquo;m {identity.name.split(" ")[0]}.
+					</p>
 					<p className={`${label} rise`} style={riseAt(0)}>
 						{identity.title} · {identity.company}
 					</p>
 					<h1
 						aria-label={`Web that feels ${feels[0]}: ${identity.name}, ${identity.title} at ${identity.company}`}
 						style={riseAt(1)}
-						className="rise mt-6 text-[clamp(3rem,9vw,6.75rem)] leading-[0.92] font-extrabold tracking-[-0.035em] [font-stretch:85%]">
+						className="rise mt-8 text-[max(3rem,15.5vw)] leading-[0.9] font-extrabold short:mt-5 short:text-[max(2.75rem,13vw)] tracking-[-0.035em] [font-stretch:85%] md:mt-6 md:text-[clamp(3rem,9vw,6.75rem)] md:leading-[0.92]">
 						Web that feels{" "}
 						<br />
 						<RotatingWord words={feels} />
@@ -57,13 +73,18 @@ export default async function PatchNotes() {
 							: {identity.name}, {identity.title} at {identity.company}
 						</span>
 					</h1>
-					<p style={riseAt(2)} className="rise mt-8 max-w-lg text-lg leading-relaxed text-[var(--dim)]">{identity.pitch}</p>
-					<div style={riseAt(3)} className="rise mt-10">
+					<p style={riseAt(2)} className="rise mt-6 max-w-lg text-xl leading-relaxed text-[var(--dim)] short:mt-4 short:text-lg md:mt-8 md:text-lg">
+						{identity.pitch}
+					</p>
+					<div style={riseAt(3)} className="rise mt-10 short:mt-6">
 						<HeroActions resume={identity.links.resume} />
 					</div>
 				</div>
 
-				<aside className="rise order-first min-w-0 self-end [--rise:0] md:order-none md:col-span-5 md:[--rise:4]">
+				<aside
+					data-hero-cards
+					className="rise flex min-h-svh min-w-0 snap-start items-center justify-center [--rise:4] md:col-span-5 md:block md:min-h-0 md:self-end"
+				>
 					<Polaroids
 						snaps={[
 							...(latest ? [{ kind: "post" as const, title: latest.title, meta: `${latest.minutes} min read`, caption: "Latest post", href: `/blog/${latest.slug}` }] : []),
@@ -79,7 +100,8 @@ export default async function PatchNotes() {
 			</section>
 
 			{/* ─── Patch notes: the biggest things shipped at ixigo ─── */}
-			<section id="patch-notes" className="py-12">
+			{/* snap-start: somewhere to land past the polaroids, so a mouse-wheel step from them never springs back (HeroSnap). */}
+			<section id="patch-notes" className="snap-start py-12">
 				<SectionHead title="Patch notes" meaning={`features shipped at ${identity.company}`} tag={`Shipped at ${identity.company}`} />
 				<ol>
 					{highlights.map((feature, index) => (

@@ -16,6 +16,7 @@ export function TopBar() {
 
 	return (
 		<header
+			data-topbar
 			className={`${mono} flex flex-wrap items-center justify-between gap-x-4 border-b border-[var(--line)] py-4 text-xs`}
 		>
 			<Link href="/" className="flex items-center gap-2 font-bold uppercase tracking-wider">
