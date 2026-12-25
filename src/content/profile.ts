@@ -147,7 +147,7 @@ export const projects: Project[] = [
 		href: "https://spotme.omkararora.com",
 		cta: "Try it",
 		caseStudy: {
-			href: "/blog/building-spotme",
+			href: "/blog/find-yourself-in-wedding-photos",
 			label: "How it works",
 		},
 		highlight: { value: "13,050", label: "wedding photos sorted" },
