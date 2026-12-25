@@ -19,6 +19,10 @@ This post is how it works, and the decisions behind it.
 4. **Share.** Small copies of the photos and the piles go up. Guests get one link.
 5. **Guests tap their face**, or take a selfie, and get their photos to view, compare, download or save.
 
+Here's the guest side in miniature, with a made-up family:
+
+<PileDemo />
+
 ## Faces are found in the browser
 
 The scan is the heavy part, and it runs on the organizer's own computer. No server ever looks at a face.
@@ -27,6 +31,8 @@ Each photo is fetched from Drive at 1,600 pixels on the long edge, which is plen
 
 - **SCRFD** (InsightFace's 500M version, 2.5 MB) finds the faces and five landmarks on each: eyes, nose, mouth corners.
 - **MobileFaceNet** trained with ArcFace (13.6 MB) turns each face into 512 numbers. Two photos of the same person give numbers that point in nearly the same direction, so comparing faces is a dot product.
+
+<NumbersDemo />
 
 Before the second model, each face has to be lined up the way the model was trained: eyes and mouth at fixed spots. That's normally a job for OpenCV, which is about 8 MB of WebAssembly. Instead, a small least-squares fit finds the rotation, scale and shift that move the five landmarks onto the template, and a canvas draws the face through that transform. Same result, no dependency.
 
@@ -42,7 +48,11 @@ Once faces are numbers, grouping them is clustering. spotme's is deliberately si
 
 The important decision: **once a face has a pile, it keeps it.** Scanning more photos only places the new faces. Without that, every new batch could reshuffle the piles and undo the organizer's naming and fixes.
 
-The thresholds were tuned by eye on real albums, and they're not perfect. Which brings me to the part that took the most work.
+The thresholds were tuned by eye on real albums, and they're not perfect. Press play:
+
+<PilesDemo />
+
+Which brings me to the part that took the most work.
 
 ## Tidying people
 
