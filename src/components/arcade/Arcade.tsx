@@ -20,6 +20,7 @@ import { startAmbience } from "./scene/ambience";
 import { size } from "./scene/screenSize";
 import { type ViewKey, hints } from "./scene/views";
 import { useArcade } from "./useArcade";
+import { SceneBoundary, Waiting } from "./Waiting";
 
 /**
  * The Arcade: a 3D cabinet out under the night sky, the machine live on its
@@ -39,7 +40,7 @@ function Loading() {
 		// Full screen (inside the fixed wrapper) it fills the window, so the words don't jump when the scene's own loader takes over.
 		// With reduced motion the 2D cabinet is coming instead, on the light page: kept blank, so the dark box doesn't flash first.
 		<div className="grid aspect-[3/4] w-full place-items-center bg-[#08080a] motion-reduce:invisible sm:aspect-[16/10] in-[.fixed]:aspect-auto in-[.fixed]:h-full">
-			<p className={`${pixel.className} text-xs text-[#c6f03a]`}>Loading 0%</p>
+			<Waiting>Loading 0%</Waiting>
 		</div>
 	);
 }
@@ -279,6 +280,7 @@ function Scene3d({ full = false, setting }: { full?: boolean; setting?: Setting 
 	return (
 		<div className={full ? "fixed inset-0 z-[70]" : "pb-16"} style={full ? { background: sky } : undefined}>
 			{started ? (
+			<SceneBoundary>
 			<ArcadeScene full={full} setting={setting} view={view} panel={panel} onView={go} onHover={setHint} onSay={setSaid} onCoin={credit} onWish={(kind) => (kind === "credits" ? fill() : kind === "sky" ? switchPalette() : kind === "maker" ? router.push("/about") : undefined)} record={record} onRecord={toggleRecord} slow={intro} entered={entered} onEnter={enter} live={!expanded} palette={palette} title={marquee} pressed={pressed} tilt={tilt} on={{
 					prev: () => move(-1),
 					next: () => move(1),
@@ -360,6 +362,7 @@ function Scene3d({ full = false, setting }: { full?: boolean; setting?: Setting 
 				)}
 				{entered && !panel && <Credits className="absolute top-4 right-4 sm:top-auto sm:bottom-[max(1rem,env(safe-area-inset-bottom))]" />}
 			</ArcadeScene>
+			</SceneBoundary>
 			) : (
 				<Door onEnter={goIn} />
 			)}

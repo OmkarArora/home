@@ -6,8 +6,8 @@ import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ACESFilmicToneMapping, AdditiveBlending, CanvasTexture } from "three";
 
-import { pixel } from "../pixelFont";
 import type { Pressed } from "../useArcade";
+import { Waiting } from "../Waiting";
 import { Cabinet } from "./Cabinet";
 import { bigRoar, bigThunder, preloadSummon, setSynthSounds, stormWind } from "./ambience";
 import { DragonBalls, type Granted, type SceneWish, sceneWishes, type Stage, type SummonApi, type WishKind } from "./DragonBalls";
@@ -213,13 +213,6 @@ function Gate({ ready, entered, onEnter }: { ready: boolean; entered: boolean; o
 		if (ready && !entered) onEnter();
 		// eslint-disable-next-line react-hooks/exhaustive-deps -- once, when ready
 	}, [ready]);
-	// A download that stalls (a dropped connection) would leave it here for good: after a while, offer a reload.
-	const [slow, setSlow] = useState(false);
-	useEffect(() => {
-		if (ready) return;
-		const timer = window.setTimeout(() => setSlow(true), 25000);
-		return () => window.clearTimeout(timer);
-	}, [ready]);
 	return (
 		<div
 			aria-hidden={entered}
@@ -227,18 +220,7 @@ function Gate({ ready, entered, onEnter }: { ready: boolean; entered: boolean; o
 			className={`absolute inset-0 grid place-items-center bg-[#08080a] transition-opacity duration-700 motion-reduce:transition-none ${entered ? "pointer-events-none opacity-0" : "opacity-100"}`}
 		>
 			{/* Downloaded, the GPU's turn: on a phone that can take a few seconds, so say so. */}
-			<div className="flex flex-col items-center gap-5 px-4 text-center">
-				<p className={`${pixel.className} text-xs text-[#c6f03a]`}>{loaded ? "Getting ready…" : `Loading ${Math.round(shown.current)}%`}</p>
-				{slow && !ready && (
-					<button
-						type="button"
-						onClick={() => window.location.reload()}
-						className={`${pixel.className} border border-[rgb(237_237_230/0.3)] px-4 py-2 text-[10px] text-[#ededE6] hover:border-[#c6f03a] hover:text-[#c6f03a]`}
-					>
-						Taking a while? Reload
-					</button>
-				)}
-			</div>
+			<Waiting done={ready}>{loaded ? "Getting ready…" : `Loading ${Math.round(shown.current)}%`}</Waiting>
 		</div>
 	);
 }
