@@ -110,17 +110,26 @@ function Side({
 				<motion.div key={value} initial={still ? false : { scale: 0.6, rotate: -12 }} animate={{ scale: 1, rotate: 0 }}>
 					<Face person={byId[shot.person]} size={52} />
 				</motion.div>
-				<select
-					value={value}
-					onChange={(e) => onChange(e.target.value)}
-					className="min-w-0 flex-1 rounded-md border border-foreground bg-background px-2 py-1.5 text-sm"
-				>
-					{shots.map((s) => (
-						<option key={s.key} value={s.key}>
-							{s.label}
-						</option>
-					))}
-				</select>
+				<div className="relative min-w-0 flex-1">
+					<select
+						value={value}
+						onChange={(e) => onChange(e.target.value)}
+						className="w-full appearance-none rounded-md border border-foreground bg-background py-1.5 pl-2 pr-9 text-sm text-foreground"
+					>
+						{shots.map((s) => (
+							<option key={s.key} value={s.key}>
+								{s.label}
+							</option>
+						))}
+					</select>
+					<svg
+						viewBox="0 0 12 12"
+						className="pointer-events-none absolute right-3 top-1/2 h-3 w-3 -translate-y-1/2 text-foreground"
+						aria-hidden="true"
+					>
+						<path d="M2 4.5 6 8.5 10 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+					</svg>
+				</div>
 			</div>
 			<Bars values={values} still={still} />
 		</div>
