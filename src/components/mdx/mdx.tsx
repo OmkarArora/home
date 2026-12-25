@@ -13,6 +13,9 @@ import { FormValidationDemo } from "./demos/FormValidationDemo";
 import { ApiSimulatorDemo } from "./demos/ApiSimulatorDemo";
 import { AnimationDemo } from "./demos/AnimationDemo";
 import { LazyAnimationDemo } from "./LazyAnimationDemo";
+import { PileDemo } from "./demos/spotme/PileDemo";
+import { NumbersDemo } from "./demos/spotme/NumbersDemo";
+import { PilesDemo } from "./demos/spotme/PilesDemo";
 import { OptimisticLikeDemo } from "./demos/OptimisticLikeDemo";
 import { OptimisticTodoDemo } from "./demos/OptimisticTodoDemo";
 import { UseOptimisticThreadDemo } from "./demos/UseOptimisticThreadDemo";
@@ -135,6 +138,9 @@ let components = {
 	OptimisticTodoDemo,
 	UseOptimisticThreadDemo,
 	OptimisticComparisonDemo,
+	PileDemo,
+	NumbersDemo,
+	PilesDemo,
 };
 
 /**

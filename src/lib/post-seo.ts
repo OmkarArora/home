@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 import { baseUrl } from "@/app/sitemap";
-import { identity } from "@/content/profile";
+import { identity, projects } from "@/content/profile";
 import { ids } from "./site-seo";
 
 import type { getBlogPosts } from "./posts";
@@ -39,10 +39,25 @@ export function postMetadata(post: Post): Metadata {
 	};
 }
 
+/** The project a post is the write-up of, if any: the one whose case study links here. */
+function projectFor(post: Post) {
+	const project = projects.find((entry) => entry.caseStudy?.href === `/blog/${post.slug}`);
+	if (!project) return undefined;
+	return {
+		"@type": "SoftwareApplication",
+		name: project.name,
+		description: project.summary,
+		applicationCategory: "WebApplication",
+		...(project.href && { url: project.href }),
+		author: { "@id": ids.person },
+	};
+}
+
 /** Structured data: the post itself, and where it sits in the site. */
 export function postJsonLd(post: Post) {
-	const { title, summary, publishedAt, updatedAt } = post.metadata;
+	const { title, summary, publishedAt, updatedAt, keywords } = post.metadata;
 	const author = { "@type": "Person", "@id": ids.person, name: identity.name, url: baseUrl };
+	const about = projectFor(post);
 
 	return [
 		{
@@ -55,6 +70,10 @@ export function postJsonLd(post: Post) {
 			image: imageFor(post),
 			url: postUrl(post.slug),
 			mainEntityOfPage: postUrl(post.slug),
+			inLanguage: "en",
+			isPartOf: { "@id": ids.blog },
+			...(keywords && { keywords }),
+			...(about && { about }),
 			author,
 			publisher: author,
 		},

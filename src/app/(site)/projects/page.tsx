@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { JsonLd } from "@/components/json-ld";
 
@@ -11,7 +12,7 @@ import { graph, ids, itemList, pageMetadata, person, webPage, website } from "@/
 export const metadata: Metadata = {
 	...pageMetadata("/projects", {
 		title: "Projects — Omkar Arora",
-		description: "Side projects by Omkar Arora: Game Night, real-time party games for a room of phones, plus a team résumé builder and this site.",
+		description: "Side projects by Omkar Arora: spotme, which sorts event photos by face in the browser, Game Night, real-time party games for a room of phones, plus a team résumé builder and this site.",
 	}),
 };
 
@@ -67,19 +68,27 @@ export default function Projects() {
 										rel="noopener noreferrer"
 										className={`${button} bg-[var(--ink)] text-[var(--bg)]`}
 									>
-										Play it ↗
+										{featured.cta ?? "Play it"} ↗
 									</a>
 								)}
-								{featured.caseStudy && (
-									<a
-										href={featured.caseStudy.href}
-										target="_blank"
-										rel="noopener noreferrer"
-										className={`${button} border border-[var(--ink)] hover:bg-[var(--ink)] hover:text-[var(--bg)]`}
-									>
-										{featured.caseStudy.label} ↗
-									</a>
-								)}
+								{featured.caseStudy &&
+									(featured.caseStudy.href.startsWith("/") ? (
+										<Link
+											href={featured.caseStudy.href}
+											className={`${button} border border-[var(--ink)] hover:bg-[var(--ink)] hover:text-[var(--bg)]`}
+										>
+											{featured.caseStudy.label} →
+										</Link>
+									) : (
+										<a
+											href={featured.caseStudy.href}
+											target="_blank"
+											rel="noopener noreferrer"
+											className={`${button} border border-[var(--ink)] hover:bg-[var(--ink)] hover:text-[var(--bg)]`}
+										>
+											{featured.caseStudy.label} ↗
+										</a>
+									))}
 							</div>
 						</div>
 						{featured.highlight && (
@@ -124,6 +133,17 @@ export default function Projects() {
 								{quest.href && (
 									<a href={quest.href} target="_blank" rel="noopener noreferrer" className="hover:text-[var(--accent-ink)]">
 										Site ↗
+									</a>
+								)}
+								{quest.caseStudy && (
+									<a
+										href={quest.caseStudy.href}
+										title={quest.caseStudy.label}
+										target="_blank"
+										rel="noopener noreferrer"
+										className="hover:text-[var(--accent-ink)]"
+									>
+										Write-up ↗
 									</a>
 								)}
 								{quest.repo && (

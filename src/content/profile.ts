@@ -129,6 +129,8 @@ export type Project = {
 	summary: string;
 	stack: string[];
 	href?: string;
+	/** The main link's label, when the project isn't played. Defaults to "Play it". */
+	cta?: string;
 	repo?: string;
 	/** A write-up worth more than the link itself. */
 	caseStudy?: { href: string; label: string };
@@ -137,6 +139,20 @@ export type Project = {
 };
 
 export const projects: Project[] = [
+	{
+		name: "spotme",
+		summary:
+			"Sorts a shared Google Drive album by face, in the browser, so every guest taps their own face and gets their photos. Selfies are matched on the phone and never uploaded.",
+		stack: ["React", "TanStack Start", "ONNX Runtime Web", "Cloudflare Workers", "R2", "D1"],
+		href: "https://spotme.omkararora.com",
+		cta: "Try it",
+		caseStudy: {
+			href: "/blog/find-yourself-in-wedding-photos",
+			label: "How it works",
+		},
+		highlight: { value: "13,050", label: "wedding photos sorted" },
+		year: "2026",
+	},
 	{
 		name: "Game Night",
 		summary:
