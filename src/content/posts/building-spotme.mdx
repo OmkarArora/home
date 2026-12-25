@@ -1,0 +1,118 @@
+---
+title: "spotme: finding yourself in 13,000 wedding photos"
+publishedAt: "2026-12-25"
+summary: "How I built spotme, a free tool that sorts a shared Google Drive album by face, in the browser, so every guest can tap their own face and get their photos."
+keywords: "face recognition, onnx runtime web, webgpu, arcface, scrfd, clustering, cloudflare workers, r2, d1, tanstack start, google drive, privacy, side project"
+---
+
+After every family wedding the same thing happens. Someone shares a Google Drive folder with a few thousand photos, and everyone scrolls through all of them looking for the dozen they're in. My cousin's wedding album had 13,050 photos. Nobody scrolls through that.
+
+So I built [spotme](https://spotme.omkararora.com). One person scans the album once. Everyone else opens a link, taps their own face, and their photos come out of the pile. I shared it in the family group and it was a hit. On the first day the album had 113 visits, people found themselves 98 times, and 303 photos were downloaded.
+
+This post is how it works, and the decisions behind it.
+
+## The short version
+
+1. **The organizer pastes a Drive link.** The page finds every face in every photo, right there in the browser.
+2. **Faces become piles**, one per person, with no names needed.
+3. **The organizer tidies the piles**: names people, merges duplicates, splits mix-ups, hides anyone who'd rather not be in it.
+4. **Share.** Small copies of the photos and the piles go up. Guests get one link.
+5. **Guests tap their face**, or take a selfie, and get their photos to view, compare, download or save.
+
+## Faces are found in the browser
+
+The scan is the heavy part, and it runs on the organizer's own computer. No server ever looks at a face.
+
+Each photo is fetched from Drive at 1,600 pixels on the long edge, which is plenty for faces and about a tenth of the size of an original. Two face models then run in a Web Worker using [ONNX Runtime Web](https://onnxruntime.ai/docs/tutorials/web/), on the GPU with WebGPU where the browser has it, otherwise on the CPU with WebAssembly:
+
+- **SCRFD** (InsightFace's 500M version, 2.5 MB) finds the faces and five landmarks on each: eyes, nose, mouth corners.
+- **MobileFaceNet** trained with ArcFace (13.6 MB) turns each face into 512 numbers. Two photos of the same person give numbers that point in nearly the same direction, so comparing faces is a dot product.
+
+Before the second model, each face has to be lined up the way the model was trained: eyes and mouth at fixed spots. That's normally a job for OpenCV, which is about 8 MB of WebAssembly. Instead, a small least-squares fit finds the rotation, scale and shift that move the five landmarks onto the template, and a canvas draws the face through that transform. Same result, no dependency.
+
+A scan of a big album takes a while, so every result is saved in IndexedDB the moment it's ready. You can stop, close the tab, come back tomorrow and carry on. Drive answers bursts of requests with "rate limit exceeded", so downloads back off and retry, and a few run ahead of the model so it never waits.
+
+## Faces become piles
+
+Once faces are numbers, grouping them is clustering. spotme's is deliberately simple and runs in its own worker:
+
+- The clearest faces go first. A pile's idea of a person should come from good photos, not blurry side profiles.
+- Each face joins the pile it's closest to, if it's close enough. Otherwise it starts a new pile.
+- Piles that end up very close are merged, and faces that don't fit anywhere are left as one-offs.
+
+The important decision: **once a face has a pile, it keeps it.** Scanning more photos only places the new faces. Without that, every new batch could reshuffle the piles and undo the organizer's naming and fixes.
+
+The thresholds were tuned by eye on real albums, and they're not perfect. Which brings me to the part that took the most work.
+
+## Tidying people
+
+A wedding has relatives who look alike. My dad and my uncle ended up in one pile, and so did my mom and her sister. A pile's picture also matters more than you'd think: the first version used each pile's sharpest face, which was often a side profile in sunglasses, and nobody recognised themselves. Now the cover is the face most like the rest of its pile.
+
+The organizer page grew tools for this:
+
+- **Merge**, with a "find likely duplicates" button, because the same person with and without sunglasses can become two piles.
+- **Take out** a face that doesn't belong.
+- **Split**: tap one face of each person, and the pile is sorted in two (a small two-means clustering, seeded with your two picks). The faces it's least sure of come first, so checking takes a minute.
+- **Hide** anyone who'd rather not be shared.
+
+My favourite bug came from here. One of my uncles could be found in "Your photos", where each face is matched against his selfies one by one. But on the People page he was nowhere: his faces had gone into another uncle's pile, and that pile, taken as a whole, looked like the other uncle. Now each pile also counts its faces that match someone, face by face. A pile where a third or more of the faces are his shows up under his name, and the faces that look like him are ringed in blue, with buttons to move them to his pile or to say they're not him.
+
+## Sharing
+
+Nothing leaves the organizer's laptop until they press Share. Then:
+
+- **One file describing the album**: photos, piles, names, where each face is. The link works as soon as this is up.
+- **Small copies of each photo with a person in it** (400 and 1,600 pixels), copied from Drive to storage server to server, so the organizer's upload speed doesn't matter. Originals stay in Drive and are fetched only when someone asks for one.
+- **A few fingerprints per person**, for selfie matching. 13,050 photos and 1,931 people come to about 3,500 fingerprints, 3.6 MB.
+
+Everything is deleted 60 days after sharing, by a rule on the storage bucket, so it doesn't depend on me remembering.
+
+Albums get readable links (`/a/our-wedding`), and named people get their own (`/a/our-wedding/dad`), with a preview card for WhatsApp. When a name changes, the old link keeps working.
+
+After the first share, the page compares what's on the laptop with what guests see and offers an "Update guests" button with a summary of what changed: names, merges, new people.
+
+**Co-organizers** can be invited by email. They can name people and tag them ("The groom's family") from the guest page, and guests see it straight away. They can't change the piles themselves, because the face data lives only on the owner's laptop, so instead they (and guests) can mark a pile as "two people mixed up", and it shows up at the top of the owner's People page to split.
+
+## The guest page
+
+Guests don't need an account. The album opens as a messy pile of photos with a row of faces. Tap yours and your photos fly out of the pile into a grid. Tap your parents too and you get "any of us" or "all of us together".
+
+From there: open a photo full size, compare similar shots side by side, mark what you've seen, download one photo or a zip, copy them to your own Drive, or on an iPhone, save straight to Photos through the share sheet. "Seen" and "downloaded" marks live only in your browser.
+
+Can't find your face? **Take a selfie.** The same two models load on your phone (about 16 MB), turn the selfie into 512 numbers, and compare it with the album's fingerprints. The selfie never leaves the phone.
+
+## The stack, and what it costs
+
+- [TanStack Start](https://tanstack.com/start) (React 19) on **Cloudflare Workers**. The server's main jobs are keeping the Drive API key secret, proxying photos (a page can't fetch Drive's download links directly), and copying thumbnails when sharing.
+- **R2** for the photos and album files, **D1** (SQLite) for albums, owners, co-organizers, names, flags and stats.
+- **Google sign-in** for organizers only.
+
+All of it fits in Cloudflare's free tiers at family scale. Two limits shaped the design. D1's free tier allows 100,000 writes a day and a single wedding has tens of thousands of faces, so faces don't get database rows: each album is one file, and the database only knows who owns what. R2 is free up to 10 GB, so spotme refuses to go past 8 GB in total.
+
+## Privacy, in plain words
+
+Face recognition should make you a little nervous, so here is exactly what happens:
+
+- Faces are found and compared on the organizer's computer, and selfies on the guest's phone.
+- A fingerprint is 512 numbers. You can't turn it back into a picture.
+- Anyone can be hidden, and a hidden person's pile can't be tapped.
+- When a guest says "that's not me", it's a note for the organizer to accept, not a new fingerprint. Nobody's face is "learned" from it.
+- Usage stats are daily totals only (visits, downloads, selfie matches), visible only to the album's owner. Nothing ties them to a person.
+- Everything is deleted after 60 days.
+
+The face models are InsightFace's, licensed for non-commercial use, which is why spotme is free.
+
+## What I'd tell myself at the start
+
+- **Test with the real album early.** Look-alike relatives and sunglasses only showed up properly in a real wedding, not in a hundred test photos.
+- **The organizer is the bottleneck, not the model.** Most of the work after the first version went into tools for checking and fixing piles quickly.
+- **Copy server to server.** The photos are already in Drive, so the server copies them straight from there instead of the laptop uploading 13,000 files.
+- **Say what you store.** The [terms](https://spotme.omkararora.com/terms) are in plain words: what's kept, where, and for how long.
+
+## What's next
+
+- **Find by place.** A trip album covers several places. Grouping photos by location and time would allow "me in Manali" or "the two of us in Sissu".
+- **A sample album on the landing page**, so people can try it before they have one.
+- **Smaller models.** Quantizing them to 8-bit could make the download about four times smaller, if matching stays as good on look-alike relatives.
+
+If you have an album that needs sorting, try it at [spotme.omkararora.com](https://spotme.omkararora.com).
